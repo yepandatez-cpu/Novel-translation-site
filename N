@@ -1,0 +1,364 @@
+Starter Website — Full Project Bundle
+
+This document contains all files and instructions to get your site running: single-file index.html (already made), optional split files (styles.css, script.js), a simple Node/Express backend for contact, deploy instructions (GitHub Pages, Netlify, Vercel), and quick tips for editing and deploying from Android.
+
+
+---
+
+File tree
+
+starter-site/
+├─ index.html                <-- single-file starter (ready)
+├─ assets/
+│  ├─ logo.svg
+│  └─ (images...)
+├─ css/
+│  └─ styles.css             <-- optional external CSS
+├─ js/
+│  └─ script.js              <-- optional external JS
+├─ server/
+│  ├─ package.json
+│  └─ server.js              <-- simple Express backend for contact form
+├─ README.md                 <-- this file
+└─ .github/workflows/
+   └─ deploy-pages.yml       <-- optional GitHub Pages deploy workflow
+
+
+---
+
+1) index.html (single-file starter)
+
+> The original single-file index.html is saved in this project. Use that as-is if you prefer one file.
+
+
+
+
+---
+
+2) Optional split files
+
+css/styles.css
+
+/* Extracted styles from the single-file template */
+:root{--bg:#0f1724;--card:#0b1220;--muted:#98a0b3;--accent:#6ee7b7;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 18px;background:linear-gradient(180deg,var(--bg),#071120);color:#e6eef8;font-family:Inter,system-ui,Arial}
+.wrap{max-width:1100px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center}
+.logo{width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#3dd6b0);display:flex;align-items:center;justify-content:center}
+.hero{display:flex;gap:24px;background:var(--card);padding:28px;border-radius:14px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--card);padding:18px;border-radius:12px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.hero{flex-direction:column}.grid{grid-template-columns:1fr}}
+
+js/script.js
+
+// small helpers
+document.getElementById('clearBtn')?.addEventListener('click', ()=>document.getElementById('contactForm')?.reset());
+
+// optional fetch-based submit example (uncomment to use)
+/*
+document.getElementById('contactForm').addEventListener('submit', async function(e){
+  e.preventDefault();
+  const form = e.currentTarget;
+  const data = new FormData(form);
+  const resp = await fetch('/api/contact', {method:'POST', body:data});
+  if(resp.ok) alert('Sent'); else alert('Error');
+});
+*/
+
+
+---
+
+3) Simple Node/Express backend (optional)
+
+Place in server/ if you want your own contact endpoint instead of Formspree.
+
+server/package.json
+
+{
+  "name": "starter-site-server",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "nodemailer": "^6.9.1",
+    "cors": "^2.8.5"
+  }
+}
+
+server/server.js
+
+const express = require('express');
+const nodemailer = require('nodemailer');
+const cors = require('cors');
+const app = express();
+app.use(cors());
+app.use(express.urlencoded({extended:true}));
+app.use(express.json());
+
+// simple contact endpoint
+app.post('/api/contact', async (req, res) => {
+  const { name, email, message } = req.body;
+  if(!name || !email || !message) return res.status(400).json({error:'Missing fields'});
+
+  // Configure SMTP transporter (use environment variables in production)
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST || 'smtp.example.com',
+    port: process.env.SMTP_PORT || 587,
+    secure: false,
+    auth: {
+      user: process.env.SMTP_USER || 'user',
+      pass: process.env.SMTP_PASS || 'pass'
+    }
+  });
+
+  try {
+    await transporter.sendMail({
+      from: `"Website" <${process.env.SMTP_USER}>`,
+      to: process.env.CONTACT_TO || process.env.SMTP_USER,
+      subject: `New contact from ${name}`,
+      text: `Name: ${name}
+Email: ${email}
+
+${message}`
+    });
+    res.json({ok:true});
+  } catch(err){
+    console.error(err);
+    res.status(500).json({error:'Failed to send'});
+  }
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, ()=>console.log('Server listening on',PORT));
+
+Note: set SMTP_HOST, SMTP_USER, SMTP_PASS, and CONTACT_TO in environment variables on your host.
+
+
+---
+
+4) Deploy options (pick one)
+
+A — GitHub Pages (static site)
+
+1. Create a GitHub repo and push the site files.
+
+
+2. In repo settings -> Pages -> Source: gh-pages or main / docs/ depending on structure.
+
+
+3. If using a single index.html at repo root, choose main branch / (root) as source.
+
+
+4. Site will be available at https://<username>.github.io/<repo>/.
+
+
+
+If you want automatic deploy on push, add this Action (example below).
+
+B — Netlify (static or with functions)
+
+1. Create Netlify account and connect GitHub repo.
+
+
+2. Set build command (none for static) and publish directory (/ or dist).
+
+
+3. For a serverless contact form, use Netlify Functions or Form handling.
+
+
+
+Netlify supports environment variables for serverless functions and SMTP credentials.
+
+C — Vercel
+
+1. Install Vercel CLI or connect repo via Vercel dashboard.
+
+
+2. Deploy — Vercel will detect static or Next/Node projects automatically.
+
+
+
+D — Host full app (Express) on Render / Heroku / Railway
+
+1. Push server/ as a Node project with start script.
+
+
+2. Set env vars: SMTP credentials, CONTACT_TO.
+
+
+3. Use reverse proxy or CDN for static assets.
+
+
+
+
+---
+
+5) GitHub Actions (auto-deploy static to Pages)
+
+.github/workflows/deploy-pages.yml
+
+name: Deploy to GitHub Pages
+on:
+  push:
+    branches: [ main ]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./
+
+
+---
+
+6) Quick commands (Linux/Android Termux / macOS)
+
+# initialize repo
+git init
+git add .
+git commit -m "starter site"
+# create remote and push (replace URL)
+git remote add origin git@github.com:you/starter-site.git
+git branch -M main
+git push -u origin main
+
+If on Android: use Termux or the GitHub mobile app to push. You can also edit files with QuickEdit, Acode, or any code editor app and then push via GitHub app.
+
+
+---
+
+7) Editing on Android (practical tips)
+
+Use an editor: Acode, QuickEdit, DroidEdit, or Termux + vim
+
+To run Node locally on Android, Termux + node package works but can be tricky—prefer remote deploy.
+
+For quick HTML/CSS edits, open index.html in a mobile browser file viewer or Acode's built-in preview.
+
+
+
+---
+
+8) Contact form options (choose one)
+
+Formspree: Keep frontend-only; set form action="https://formspree.io/f/YOUR_ID" and you'll receive emails. Easiest.
+
+Netlify Forms: Use Netlify's form handling (no backend) if you deploy to Netlify.
+
+Server (SMTP): Use the Express server + Nodemailer above to send emails.
+
+Third-party: Use Firebase Functions, Getform, or Zapier for more complex flows.
+
+
+
+---
+
+9) What's next — features you might add
+
+Add a projects detail page and router (static or client-side)
+
+Add analytics (Plausible, simple self-hosted) or Google Analytics
+
+Use a small build step (Vite) for modular JS if the project grows
+
+Add CI checks and linting
+
+
+
+---
+
+10) TL;DR (what I already did)
+
+Created a single-file index.html starter (visible in the canvas).
+
+Added this comprehensive bundle with split files, optional server, and full deploy instructions.
+
+
+
+---
+
+If you want, I can now:
+
+1. Add the server/ files into this project directory in separate canvas files.
+
+
+{
+  "name": "atlas-starter-site",
+  "version": "1.0.0",
+  "description": "Starter website + simple contact endpoint",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "body-parser": "^1.20.2",
+    "helmet": "^7.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^2.0.22"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}
+
+2. Produce a GitHub-ready .gitignore, and README.md formatted for GitHub.
+
+
+
+3. Generate a minimal Netlify function for contact handling.
+
+
+
+
+Tell me which of those you want now and I will add them directly into this project document.
+
+// server.js — very small backend to accept contact form POSTs and log them
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const bodyParser = require('body-parser');
+
+const app = express();
+app.use(helmet());
+app.use(cors());
+app.use(bodyParser.json());
+app.use(bodyParser.urlencoded({ extended: true }));
+
+// Serve static site if index.html + assets are in /public
+const path = require('path');
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Simple POST endpoint for contact form
+app.post('/api/contact', (req, res) => {
+  const { name, email, message } = req.body;
+  if (!name || !email || !message) {
+    return res.status(400).json({ ok: false, error: 'Missing fields' });
+  }
+  // TODO: replace with real storage/email (SendGrid, Mailgun, DB)
+  console.log('Contact form received:', { name, email, message, at: new Date().toISOString() });
+  return res.json({ ok: true, message: 'Thanks — message received' });
+});
+
+// Fallback (for SPA)
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+npm install
+npm run start
